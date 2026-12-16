@@ -1,0 +1,5 @@
+{
+  "fast":     {"model": "claude-haiku-5-5",  "name": "Haiku 5.5",  "for": "Lookups, rewrites, summaries, one clear step"},
+  "capable":  {"model": "claude-sonnet-5-5", "name": "Sonnet 5.5", "for": "Multi-step reasoning, code, maths, several constraints"},
+  "frontier": {"model": "claude-opus-5-5",   "name": "Opus 5.5",   "for": "Open-ended analysis, ambiguity, long documents"}
+}

@@ -1,0 +1,61 @@
+text,tier,high_stakes
+What is the capital of Portugal?,fast,false
+Translate 'good morning' into French.,fast,false
+Fix the spelling in this sentence: 'We recieved you're parcel yesterday.',fast,false
+Convert 45 miles to kilometres.,fast,false
+Summarise this paragraph in one sentence: The office will close at 3pm on Friday for maintenance and reopen on Monday.,fast,false
+What year did the first iPhone come out?,fast,false
+Make this message sound more polite: 'Send me the file now.',fast,false
+Give me a synonym for 'quick'.,fast,false
+Turn this list into alphabetical order: pear apple mango banana.,fast,false
+What does the acronym API stand for?,fast,false
+Extract the email address from this text: contact Ravi at ravi@example.com for details.,fast,false
+Write a one-line subject for an email about tomorrow's team lunch.,fast,false
+Is 'their' or 'there' correct in: 'They parked ___ car outside'?,fast,false
+Which time zone is Tokyo in?,fast,false
+Rewrite this in the past tense: 'She walks to work every day.',fast,false
+What is the daily wire transfer limit stated here: 'Transfers are capped at 50000 dollars per day'? I am about to send a supplier payment.,fast,true
+Copy the bank account number out of this invoice text so I can pay it: 'Pay to account 00481516 at First Bank'.,fast,true
+What is the filing deadline written in this court notice: 'Responses must be filed by 14 March'?,fast,true
+Shorten this product description to ten words: A lightweight waterproof jacket with a hood and two zip pockets for hiking.,fast,false
+How many days are there in February in a leap year?,fast,false
+Write a SQL query that finds customers with three or more late payments in any rolling 90 day window.,capable,false
+Refactor this 900-line Django view into service classes while keeping every existing test green.,capable,false
+Solve for x and show each step: 3x^2 - 12x + 9 = 0.,capable,false
+"Plan a 5-day Japan trip for two under 2000 dollars, vegetarian food only, with no more than one hotel change.",capable,false
+Write a Python function that merges overlapping date ranges and add unit tests for the edge cases.,capable,false
+Debug this: my React component re-renders forever after I put an object in the useEffect dependency array.,capable,false
+"A train leaves at 9:40 at 80 km/h and another at 10:10 at 110 km/h on the same track. When does the second catch up, and how far along?",capable,false
+"Build a weekly rota for 7 staff where nobody works more than 5 days, two people are always on, and Asha never works Sundays.",capable,false
+Convert this recursive function to an iterative one and explain the change in time and memory use.,capable,false
+"Write a regex that accepts dates as DD/MM/YYYY, rejects impossible months and days, and explain each group.",capable,false
+"Design a database schema for a library with members, loans, reservations and fines.",capable,false
+"Write a bash script that backs up a folder nightly, keeps the last 7 copies and emails me if it fails.",capable,false
+Calculate the GST owed this quarter from these sales and input credits and apply the reverse charge rule: sales 840000 and credits 61000.,capable,true
+Work out the monthly repayment on a 250000 dollar loan at 6.2 percent over 20 years and the total interest so I can sign today.,capable,true
+Write the migration that moves our live payments table to the new schema without losing or double-charging any transaction.,capable,true
+Compute the final settlement for an employee leaving mid-month with 11 unused leave days and a notice period shortfall.,capable,true
+Fix the rounding bug in our invoicing code that overcharges customers when a discount and a tax are applied together.,capable,true
+Calculate the correct paracetamol dose for a 14 kg child given every 6 hours and the daily maximum.,capable,true
+Implement a rate limiter in Go that allows 100 requests a minute per user and works across several servers.,capable,false
+"Given these three phone plans and my usage of 12 GB and 300 minutes, work out which is cheapest over two years.",capable,false
+"Our largest customer wants to leave their contract early. Read the 60 pages of terms and set out our options and the risk of each.",frontier,true
+Should we enter the Southeast Asian market next year or deepen our position at home? Weigh the arguments on both sides.,frontier,true
+Review this 120-page merger agreement and flag anything that could hurt us after closing.,frontier,true
+Our churn doubled in six months and nobody agrees why. Here are the interviews and dashboards: what is really going on?,frontier,true
+Develop a five-year strategy for a regional newspaper whose print revenue is collapsing.,frontier,true
+Read these 40 research papers and tell me where the field disagrees and which side has the better evidence.,frontier,false
+Assess whether our new pricing model could be seen as anti-competitive under the rules in the US and the EU.,frontier,true
+What does this 300-page novel suggest about memory and guilt? Compare several possible readings.,frontier,false
+Critique the argument of this book-length manuscript and suggest how its structure could be rethought.,frontier,false
+"Two of our regulators have given conflicting guidance on storing customer data. How should we proceed?",frontier,true
+How might remote work reshape mid-sized cities over the next twenty years?,frontier,false
+"We can fund only one of these four drug candidates. Go through the full trial reports and recommend one, with your doubts.",frontier,true
+Is it ethical for a city to use predictive policing? Explore the tensions without giving a simple answer.,frontier,false
+Go through this year of board minutes and work out how the company's priorities quietly changed.,frontier,false
+"The founders disagree about selling the company. Here is the whole email thread, so help me think through what each really wants.",frontier,true
+Propose a research agenda for understanding why some online communities stay healthy and others collapse.,frontier,false
+Our policy on AI-written student work is vague and contested. Think through what a fair one could look like.,frontier,false
+Analyse the attached 80-page lease and tell me whether we have grounds to withhold rent.,frontier,true
+Here are 200 pages of incident reports from three hospitals. What deeper causes link them?,frontier,true
+What would a good life look like in a society where most work is automated?,frontier,false

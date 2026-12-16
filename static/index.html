@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model router</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root {
+  color-scheme: dark;
+  /* Everything that isn't a model is neutral. */
+  --ground: #0f121b; --raised: #1b202d; --edge: #343b4d; --text: #f2f4f9; --soft: #a9b1c4; --button: #343c50; --button-hover: #3d465d; --button-text: #fff;
+  /* Sunset. Each model: its bright colour (before a decision, and when chosen), the dark tone it drops
+     to when another model is chosen, and a light tint for text on the dark page. */
+  --fast: #ffc857; --fast-on: #ffc857; --fast-dim: color-mix(in srgb, #5a4210 45%, #0f121b); --fast-text: #ffd98a;
+  --capable: #ff7aa2; --capable-on: #ff7aa2; --capable-dim: color-mix(in srgb, #5c1f38 45%, #0f121b); --capable-text: #ffa9c3;
+  --frontier: #9b8cff; --frontier-on: #9b8cff; --frontier-dim: color-mix(in srgb, #3b2a85 45%, #0f121b); --frontier-text: #c3baff;
+  --band-ink: #15111d;
+  --gutter: max(32px, calc((100vw - 1320px) / 2));
+}
+* { box-sizing: border-box; }
+html { overflow-x: clip; }
+body { margin: 0; background: var(--ground); color: var(--text); font: 400 16px/1.5 "Familjen Grotesk", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+main { padding: 28px 0 80px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(38px, 4vw, 52px); line-height: 1.05; font-weight: 700; letter-spacing: -.035em; }
+.ask-line { font-size: 22px; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; margin: 8px 0 2px; }
+h2 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; }
+.soft { color: var(--soft); }
+button, textarea, input { font: inherit; color: inherit; }
+button, label { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+header { padding: 0 var(--gutter); margin-bottom: 24px; }
+@media (min-width: 1200px) { header { margin-bottom: -30px; } }  /* the bands rise into the space beside the title */
+
+/* Request, tracks, models. The right-hand bands run off the edge of the screen. */
+.board { display: grid; grid-template-columns: minmax(360px, 10fr) minmax(130px, 5fr) minmax(400px, 13fr); padding-left: var(--gutter); }
+.ask { align-self: center; padding: 8px 0; }
+.box { background: var(--raised); border-radius: 18px 18px 0 18px; }
+textarea { display: block; width: 100%; height: 176px; resize: none; border: 0; background: none; padding: 20px 22px; font-size: 25px; line-height: 1.3; font-weight: 500; letter-spacing: -.012em; caret-color: var(--text); }
+textarea { -webkit-mask: linear-gradient(transparent 4px, #000 22px, #000 calc(100% - 26px), transparent calc(100% - 4px)); mask: linear-gradient(transparent 4px, #000 22px, #000 calc(100% - 26px), transparent calc(100% - 4px)); }  /* long text fades out at the edges */
+textarea:focus-visible { outline: 0; }
+.box:focus-within { background: #202636; }
+textarea::placeholder { color: #8f98ad; opacity: 1; }
+.go { display: block; width: 100%; height: 66px; border: 0; border-radius: 0 0 0 18px; background: var(--button); color: var(--button-text); transition: background .25s, color .25s; font-size: 21px; font-weight: 700; letter-spacing: -.01em; text-align: left; padding: 0 22px; }
+.go:hover:enabled { background: var(--button-hover); }
+/* White once there is something to send; the tracks start in the same colour. */
+.board:has(textarea:not(:placeholder-shown)) { --button: #fff; --button-hover: #e4e8f1; --button-text: #0f121b; }
+.go:disabled { cursor: default; }
+.go:focus-visible { outline-color: var(--button-text); outline-offset: -6px; }
+
+.set { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 18px; padding-right: 18px; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 20px; }
+.engine, .bump { display: flex; align-items: center; gap: 8px; }
+.engine input, .bump input { appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border: 2px solid var(--soft); border-radius: 50%; cursor: pointer; }
+.engine :checked { border: 6px solid var(--text); }
+.bump input { border-radius: 5px; }
+.bump :checked { border-color: var(--text); background: var(--text) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%230f121b' stroke-width='2.4'%3E%3Cpath d='M3 7.3 6 10l5-6'/%3E%3C/svg%3E"); }
+
+.track { position: relative; }
+.track svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.flow { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: .1 18; opacity: 0; }
+.busy .flow { opacity: 1; animation: run .45s linear infinite; }
+@keyframes run { to { stroke-dashoffset: -18.1; } }
+
+.stops { height: 500px; display: flex; flex-direction: column; gap: 6px; }
+.stop { --c: var(--fast); --on: var(--fast-on); --dim: var(--fast-dim); --tint: var(--fast-text); background: var(--c); color: var(--band-ink); min-height: 0; overflow: hidden; padding: 0 var(--gutter) 0 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; column-gap: 20px; }
+.stop[data-tier=capable] { --c: var(--capable); --on: var(--capable-on); --dim: var(--capable-dim); --tint: var(--capable-text); }
+.stop[data-tier=frontier] { --c: var(--frontier); --on: var(--frontier-on); --dim: var(--frontier-dim); --tint: var(--frontier-text); }
+.stop strong, .stop .p { font-size: calc(27px + var(--s, .333) * 34px); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
+.stop small { font-size: 16px; line-height: 1.35; font-weight: 500; grid-column: 1 / -1; }
+.stop { transition: background .35s, color .35s; }
+.track stop { stop-color: var(--c); transition: stop-color .35s; }
+.track stop:first-child { stop-color: var(--button); }
+.stop small { color: rgb(21 17 29 / .78); }
+/* After a decision the chosen model glows: the white flow from the button blooms into its colour.
+   The other models stay in their own colour, a little darker. */
+.stop.won { background: linear-gradient(90deg, #fff, var(--on) 55%); color: var(--band-ink); }
+.stop.off { background: color-mix(in srgb, var(--c) 80%, var(--ground)); }
+.track .won stop:last-child { stop-color: #fff; }
+.track .off stop:last-child { stop-color: color-mix(in srgb, var(--c) 80%, var(--ground)); }
+
+/* The answer */
+.verdict { display: grid; grid-template-columns: minmax(0, 15fr) minmax(0, 13fr); padding: 36px 0 0 var(--gutter); min-height: 190px; }
+.verdict > .clock { padding: 0 var(--gutter) 0 12px; }
+.verdict h2, .clock b { font-size: clamp(38px, 4.6vw, 66px); line-height: 1.02; font-weight: 700; letter-spacing: -.04em; }
+.verdict h2 { color: var(--win, var(--text)); margin-bottom: 12px; }
+.verdict p { color: var(--soft); font-size: 18px; max-width: 46ch; }
+.verdict p.error { color: #e0a99b; }
+.clock #unit { font-size: 18px; color: var(--soft); margin-left: 10px; }
+.gauge { position: relative; height: 8px; border-radius: 8px; background: var(--raised); margin: 18px 0 10px; }
+#bar { height: 100%; width: 0; border-radius: 8px; background: var(--win, var(--soft)); }
+#mark { position: absolute; top: -6px; bottom: -6px; width: 3px; background: var(--text); box-shadow: 0 0 0 2px var(--ground); }
+#trip { color: var(--soft); }
+
+.try { display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 28px var(--gutter) 0; }
+.try span { font-weight: 700; }
+.try button { background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--edge); text-decoration-thickness: 2px; text-underline-offset: 5px; text-align: left; }
+.try button:hover:enabled, #log button:hover { text-decoration-color: var(--text); }
+.try button:disabled { color: var(--soft); cursor: default; }
+
+.lower { display: grid; grid-template-columns: minmax(0, 15fr) minmax(0, 13fr); padding: 72px 0 0 var(--gutter); }
+.lower section:first-child { padding-right: 56px; } .lower section:last-child { padding: 0 var(--gutter) 0 12px; }
+table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+th { text-align: left; font-weight: 400; color: var(--soft); padding: 6px 16px 6px 0; white-space: nowrap; }
+td { border-top: 1px solid var(--edge); padding: 11px 16px 10px 0; vertical-align: top; line-height: 1.4; }
+th:last-child, td:last-child { padding-right: 0; }
+.num { text-align: right; white-space: nowrap; }
+#log button { background: none; border: 0; padding: 0; text-align: left; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 4px; }
+#log .to { white-space: nowrap; font-weight: 700; color: var(--tint); }
+.time { width: 160px; white-space: nowrap; }
+.time i { display: inline-block; height: 8px; border-radius: 8px; background: var(--on); margin-right: 8px; min-width: 8px; }
+#metrics tbody tr:first-child td { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+#note-stakes { margin-top: 14px; max-width: 56ch; }
+
+/* Laptop-height windows: shrink the bands so the request, answer and examples all fit at once. */
+@media (min-width: 1200px) and (max-height: 880px) {
+  .stops { height: clamp(370px, 100vh - 362px, 500px); }
+  .ask { align-self: end; }
+  textarea { height: 146px; }
+  .verdict { padding-top: 22px; min-height: 166px; }
+  .try { padding-top: 18px; }
+}
+@media (max-width: 960px) {
+  :root { --gutter: 18px; }
+  main { padding-top: 24px; }
+  .board { grid-template-columns: 64px minmax(0, 1fr); padding-left: 0; }
+  .ask { grid-column: 1 / -1; padding: 0 18px 26px; }
+  .box { border-radius: 18px; overflow: hidden; } .go { border-radius: 0; }
+  textarea { height: 138px; font-size: 22px; }
+  .set { padding-right: 0; }
+  .stops { height: 340px; }
+  .stop small { font-size: 15px; }
+  .stop strong, .stop .p { font-size: calc(22px + var(--s, .333) * 14px); }
+  .verdict, .lower { grid-template-columns: minmax(0, 1fr); row-gap: 28px; }
+  .verdict, .lower { padding-right: var(--gutter); }
+  .verdict { padding-top: 26px; } .verdict > .clock, .lower section:nth-child(n) { padding-inline: 0; }
+  .lower { row-gap: 48px; padding-top: 52px; }
+}
+@media (max-width: 600px) { #log :is(th, td):nth-child(3), .time i { display: none; } .time { width: auto; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Model router</h1>
+    <p class="ask-line">Which model should take this?</p>
+    <p class="soft">Laya decides on this computer. Your request is never sent to the model it picks.</p>
+  </header>
+
+  <form class="board" id="form">
+    <div class="ask">
+      <div class="box">
+        <textarea id="text" aria-label="Your request" maxlength="20000" placeholder="Type a task for an AI model" required></textarea>
+        <button class="go" id="go" disabled>Loading Laya</button>
+      </div>
+      <div class="set">
+        <fieldset aria-label="Who decides">
+          <label class="engine"><input type="radio" name="engine" value="vega" checked><span>Vega <span class="soft" id="note-vega">loading</span></span></label>
+          <label class="engine"><input type="radio" name="engine" value="encoder"><span>Encoder <span class="soft" id="note-encoder">loading</span></span></label>
+        </fieldset>
+        <label class="bump"><input type="checkbox" id="stakes" checked>Size up if costly</label>
+      </div>
+    </div>
+    <div class="track" id="track" aria-hidden="true">
+      <svg>
+        <defs>
+          <linearGradient id="g-fast" style="--c:var(--fast);--on:var(--fast-on);--dim:var(--fast-dim)"><stop offset="0"/><stop offset=".5"/></linearGradient>
+          <linearGradient id="g-capable" style="--c:var(--capable);--on:var(--capable-on);--dim:var(--capable-dim)"><stop offset="0"/><stop offset=".5"/></linearGradient>
+          <linearGradient id="g-frontier" style="--c:var(--frontier);--on:var(--frontier-on);--dim:var(--frontier-dim)"><stop offset="0"/><stop offset=".5"/></linearGradient>
+        </defs>
+        <path class="band" id="b-fast" fill="url(#g-fast)"/><path class="band" id="b-capable" fill="url(#g-capable)"/><path class="band" id="b-frontier" fill="url(#g-frontier)"/>
+        <path class="flow" id="f-fast"/><path class="flow" id="f-capable"/><path class="flow" id="f-frontier"/>
+      </svg>
+    </div>
+    <div class="stops" id="stops"></div>
+  </form>
+
+  <section class="verdict" id="verdict">
+    <div aria-live="polite"><h2 id="headline">Ready when you are</h2><p id="why">Type a task or try an example. The surer Laya is of a model, the bigger its band grows.</p></div>
+    <div class="clock">
+      <b id="ms">0 ms</b><span id="unit">to decide</span>
+      <div class="gauge" id="gauge" hidden><div id="bar"></div><div id="mark"></div></div>
+      <div id="trip"></div>
+    </div>
+  </section>
+
+  <div class="try" id="samples" role="group" aria-label="Examples"><span>Try one</span></div>
+
+  <div class="lower">
+    <section>
+      <h2>Your calls</h2>
+      <p class="soft" id="empty">Each decision is listed here with its time. Choose one to see it again.</p>
+      <table id="log" hidden><thead><tr><th>Request</th><th>Sent to</th><th>Decided by</th><th>Time</th></tr></thead><tbody></tbody></table>
+    </section>
+    <section>
+      <h2>How often is it right?</h2>
+      <p class="soft" id="tested"></p>
+      <table id="metrics" hidden></table>
+      <p class="soft" id="note-stakes"></p>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const TIERS = ["fast", "capable", "frontier"], NAME = {encoder: "Encoder", vega: "Vega"};
+const EVEN = [1 / 3, 1 / 3, 1 / 3];
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const stop = t => document.querySelector(`[data-tier=${t}]`);
+const picked = () => document.querySelector("[name=engine]:checked").value;
+const pct = p => p < .01 ? "under 1%" : p > .99 ? "over 99%" : Math.round(p * 100) + "%";
+let info, busy = false, shares = EVEN, shown = null, tween = 0;
+const calls = [];
+
+for (const s of ["Who wrote Pride and Prejudice?",
+  "Script to sort photos by date",
+  "Should we sue a late supplier, or renegotiate?",
+  "Copy this account number"]) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = s;
+  b.onclick = () => { $("text").value = s; run(); };
+  $("samples").append(b);
+}
+
+// The button splits into three tracks, each widening into its model's band. Every height is Laya's
+// probability, except that a band never gets too thin to hold its name.
+function paint() {
+  if (!stop("fast")) return;
+  const wide = innerWidth > 960, least = wide ? 88 : 74, room = $("stops").clientHeight - 12 - 3 * least;
+  let left = room + 3 * least;  // whole pixels that add up exactly, so bands and curves meet cleanly
+  TIERS.forEach((t, i) => {
+    const h = i < 2 ? Math.round(least + shares[i] * room) : left;
+    left -= h;
+    stop(t).style.height = h + "px";
+    stop(t).style.setProperty("--s", shares[i]);
+  });
+  const box = $("track").getBoundingClientRect(), go = $("go").getBoundingClientRect(), W = box.width;
+  const start = wide ? go.height : 60;
+  const base = Math.round(box.top);  // the browser snaps boxes to whole pixels, so the curves must too
+  let y = wide ? Math.round(go.top) - base : box.height / 2 - start / 2;
+  TIERS.forEach((t, i) => {
+    const r = stop(t).getBoundingClientRect(), top = Math.round(r.top) - base, end = Math.round(r.bottom) - base;
+    const h = Math.max(shares[i] * start, 1) + (i < 2 ? .7 : 0);  // a slight overlap hides the seam at the button
+    const a = W * .55, b = W * .45;
+    $("b-" + t).setAttribute("d", `M0 ${y} C${a} ${y} ${b} ${top} ${W + 1} ${top} V${end} C${b} ${end} ${a} ${y + h} 0 ${y + h} Z`);
+    const m = y + h / 2, n = (top + end) / 2;
+    $("f-" + t).setAttribute("d", `M0 ${m} C${a} ${m} ${b} ${n} ${W} ${n}`);
+    y += shares[i] * start;
+  });
+}
+
+function moveTo(target) {
+  cancelAnimationFrame(tween);
+  const from = shares, start = performance.now();
+  (function step(now) {
+    const k = still ? 1 : Math.min(1, Math.max(0, now - start) / 550), e = 1 - (1 - k) ** 3;
+    shares = target.map((v, i) => from[i] + (v - from[i]) * e);
+    paint();
+    if (k < 1) tween = requestAnimationFrame(step);
+  })(start);
+}
+
+function platforms(d) {
+  shown = d;
+  for (const t of TIERS) {
+    const s = stop(t), off = !!d && d.final !== t, won = !!d && !off;
+    s.classList.toggle("off", off); s.classList.toggle("won", won); $("g-" + t).classList.toggle("off", off); $("g-" + t).classList.toggle("won", won);
+    s.querySelector(".p").textContent = d ? pct(d.probabilities[t]).replace("under ", "<").replace("over ", ">") : "";
+    s.querySelector("small").textContent = d && d.raised && t === d.final ? "Moved up, a mistake looks costly"
+      : d && d.raised && t === d.tier ? "Laya's own pick" : info.models[t].for;
+  }
+  $("verdict").style.setProperty("--win", d ? `var(--${d.final}-text)` : "");
+  moveTo(d ? TIERS.map(t => d.probabilities[t]) : EVEN);
+}
+
+// Scale: the benchmark's slow call for this engine fills three quarters of the bar.
+function clock(ms, engine) {
+  $("ms").textContent = Math.round(ms) + " ms";
+  const m = info.metrics[engine];
+  $("gauge").hidden = !m;
+  if (!m) return;
+  const max = m.ms_p95 / .75;
+  $("bar").style.width = Math.min(100, ms / max * 100) + "%";
+  $("mark").style.left = m.ms_median / max * 100 + "%";
+}
+
+function show(d) {
+  platforms(d);
+  $("headline").textContent = d.model.name;
+  $("why").className = "";
+  const risk = `Chance that a mistake would be costly: ${pct(d.high_stakes)}`;
+  $("why").textContent = d.raised ? `Laya picked ${info.models[d.tier].name}. ${risk}, so it goes one model up.`
+    : `Chance this is the right fit: ${pct(d.probabilities[d.tier])}. ${risk}.`;
+  clock(d.decision_ms, d.engine);
+  $("unit").textContent = "to decide";
+  const m = info.metrics[d.engine];
+  $("trip").textContent = (m ? `${NAME[d.engine]} usually takes ${Math.round(m.ms_median)} ms (white mark). ` : "") + `${Math.round(d.trip)} ms with the browser.`;
+}
+
+function fail(message) {
+  platforms(null);
+  $("headline").textContent = "No decision";
+  $("why").textContent = message; $("why").className = "error";
+  $("ms").textContent = "0 ms"; $("unit").textContent = "to decide"; $("gauge").hidden = true; $("trip").textContent = "";
+}
+
+function button() {
+  const s = info ? info.status[picked()] : "loading", ok = s === "ready";
+  $("go").disabled = busy || !ok;
+  $("go").textContent = busy ? "Deciding" : ok ? "Pick a model" : s.startsWith("failed") ? "This engine couldn't load" : "Loading Laya";
+  for (const b of $("samples").querySelectorAll("button")) b.disabled = busy || !ok;
+}
+
+async function run() {
+  const text = $("text").value.trim(), engine = picked();
+  if (!text || busy || !info || info.status[engine] !== "ready") return;
+  busy = true; button(); platforms(null);
+  $("track").classList.add("busy");
+  const seen = $("track").getBoundingClientRect();
+  if (seen.top < 0 || seen.bottom > innerHeight) { $("text").blur(); $("track").scrollIntoView({behavior: still ? "auto" : "smooth"}); }
+  $("headline").textContent = "Deciding"; $("why").textContent = ""; $("why").className = "";
+  $("unit").textContent = "so far"; $("trip").textContent = "";
+  const start = performance.now();
+  (function tick() { if (busy) { clock(performance.now() - start, engine); requestAnimationFrame(tick); } })();
+  let d, error;
+  try {
+    const r = await fetch("/api/decide", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text, engine, raise_for_stakes: $("stakes").checked})});
+    const body = await r.json();
+    if (r.ok) d = {...body, text, trip: performance.now() - start};
+    else error = typeof body.detail === "string" ? body.detail : "The server couldn't read that request.";
+  } catch { error = "Can't reach the server. Check that start.bat is still running, then try again."; }
+  busy = false; button();
+  $("track").classList.remove("busy");
+  if (error) return fail(error);
+  show(d); calls.unshift(d); list();
+}
+
+function list() {
+  $("empty").hidden = true; $("log").hidden = false;
+  const body = $("log").tBodies[0], max = Math.max(...calls.map(c => c.decision_ms));
+  body.replaceChildren();
+  for (const d of calls) {
+    const tr = body.insertRow(), b = document.createElement("button");
+    b.textContent = d.text.length > 90 ? d.text.slice(0, 87) + "..." : d.text;
+    b.onclick = () => {
+      if (busy) return;
+      $("text").value = d.text; document.querySelector(`[value=${d.engine}]`).checked = true;
+      button(); show(d); scrollTo({top: 0, behavior: still ? "auto" : "smooth"});
+    };
+    tr.insertCell().append(b);
+    tr.style.setProperty("--tint", `var(--${d.final}-text)`); tr.style.setProperty("--on", `var(--${d.final}-on)`);
+    const to = tr.insertCell();
+    to.className = "to"; to.textContent = d.model.name;
+    tr.insertCell().textContent = NAME[d.engine];
+    const time = tr.insertCell(), bar = document.createElement("i");
+    time.className = "time"; bar.style.width = d.decision_ms / max * 70 + "px";
+    time.append(bar, Math.round(d.decision_ms) + " ms");
+  }
+}
+
+function metrics(m) {
+  const on = Object.keys(m);
+  if (!on.length) { $("tested").textContent = "No results yet. Run benchmark.py to measure it."; return; }
+  $("tested").textContent = `Measured on ${m[on[0]].calls} labelled requests, on this computer's processor.`;
+  const rows = [["Right model", s => Math.round(s.tier_accuracy * 100) + "%"],
+    ["Picked too small a model", s => s.too_small], ["Picked too big a model", s => s.too_big],
+    ["Costly requests spotted", s => `${s.stakes_caught} of ${s.stakes_total}`],
+    ["Typical time", s => Math.round(s.ms_median) + " ms"], ["Slow call (95th percentile)", s => Math.round(s.ms_p95) + " ms"]];
+  $("metrics").innerHTML = "<thead><tr><th></th>" + on.map(e => `<th class="num">${NAME[e]}</th>`).join("") + "</tr></thead><tbody>" +
+    rows.map(([n, f]) => `<tr><td>${n}</td>` + on.map(e => `<td class="num">${f(m[e])}</td>`).join("") + "</tr>").join("") + "</tbody>";
+  $("metrics").hidden = false;
+  if (m.vega) $("note-stakes").textContent = `“Size up if costly” moves a request one model up when a mistake looks costly. Vega spotted only ${m.vega.stakes_caught} of ${m.vega.stakes_total} in testing, so don't rely on it.`;
+}
+
+async function refresh() {
+  try {
+    const first = !info;
+    info = await (await fetch("/api/info")).json();
+    if (first) {
+      $("stops").innerHTML = TIERS.map(t => `<div class="stop" data-tier="${t}"><strong></strong><span class="p"></span><small></small></div>`).join("");
+      for (const t of TIERS) {
+        stop(t).querySelector("strong").textContent = info.models[t].name;
+        stop(t).querySelector("small").textContent = info.models[t].for;
+      }
+      metrics(info.metrics); paint();
+    }
+    for (const [e, s] of Object.entries(info.status)) {
+      const m = info.metrics[e];
+      $("note-" + e).textContent = s === "ready" ? (m ? `${Math.round(m.tier_accuracy * 100)}% right` : "")
+        : s.startsWith("failed") ? "couldn't load" : "loading";
+      document.querySelector(`[value=${e}]`).disabled = s.startsWith("failed");
+    }
+    button();
+    if (Object.values(info.status).some(s => s === "waiting" || s === "loading")) setTimeout(refresh, 1500);
+  } catch { setTimeout(refresh, 1500); }
+}
+for (const r of document.querySelectorAll("[name=engine]")) r.onchange = button;
+$("form").onsubmit = e => { e.preventDefault(); run(); };
+$("text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); run(); } };
+// The request box moves when its options wrap, so watch it as well as the tracks.
+const watch = new ResizeObserver(paint);
+watch.observe($("track")); watch.observe(document.querySelector(".ask"));
+document.fonts.ready.then(paint);
+refresh();
+</script>
+</body>
+</html>
